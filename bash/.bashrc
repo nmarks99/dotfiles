@@ -17,8 +17,8 @@ LS_COLORS='di=0;35:ow=01;35;40';export LS_COLORS
 # Set default editor to neovim if nvim binary is available
 export EDITOR=$(which nvim &> /dev/null && echo nvim || echo vi)
 export VIEWER=${EDITOR}
-export NVIM_THEME="lackluster"
-export NVIM_TRANSPARENCY="false"
+# export NVIM_THEME="lackluster"
+# export NVIM_TRANSPARENCY="false"
 
 # Prompt
 source ~/.bash_prompt
@@ -32,35 +32,13 @@ if [ -d "$HOME/go/bin" ]; then
     PATH="$HOME/go/bin:$PATH"
 fi
 
-# # Python
-# . "$HOME/.local/bin/env"
-# eval "$(uv generate-shell-completion bash)"
-
-# add directory for local python modules to PATH
-if [ -d "$HOME/.local/lib/local_python_modules" ]; then
-    export PYTHONPATH="$PYTHONPATH:$HOME/.local/lib/local_python_modules/"
-fi
-
-# pyenv
-export PYENV_ROOT="$HOME/.pyenv"
-command -v pyenv >/dev/null || export PATH="$PYENV_ROOT/bin:$PATH"
-eval "$(pyenv init -)"
-
+# # pyenv
+# export PYENV_ROOT="$HOME/.pyenv"
+# command -v pyenv >/dev/null || export PATH="$PYENV_ROOT/bin:$PATH"
+# eval "$(pyenv init -)"
 
 # EPICS
 PATH="$HOME/.local/epics/pvxs/bin/${EPICS_HOST_ARCH}:$PATH"
-# # set EPICS_HOST_ARCH based on redhat version
-# if [ -f /etc/redhat-release ]; then
-    # release_info=$(cat /etc/redhat-release)
-    # major_version=$(echo $release_info | grep -oE '[0-9]+' | head -n 1)
-    # if [ -n "$major_version" ]; then
-        # export EPICS_HOST_ARCH="rhel${major_version}-x86_64"
-    # fi
-    # # echo "EPICS_HOST_ARCH=${EPICS_HOST_ARCH}"
-# fi
-
-# # SPDLOG C++ library logging level
-# export SPDLOG_LEVEL=debug,mylogger=trace
 
 # fzf
 FZF_ALT_C_COMMAND=
@@ -73,5 +51,11 @@ export PATH="/home/beams0/NMARKS/.nvm/versions/node/v21.4.0/bin":${PATH}
 # [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
 # [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
 
-# opencode
-export PATH=/home/beams/NMARKS/.opencode/bin:$PATH
+# # opencode
+# export PATH=/home/beams/NMARKS/.opencode/bin:$PATH
+
+# Pi
+export PATH="/home/beams0/NMARKS/.local/share/pi-node/node-v22.23.2-linux-x64/bin:$PATH"
+
+# Added by the Hunk installer (https://hunk.dev)
+export PATH='/home/beams/NMARKS/.hunk/bin':"$PATH"

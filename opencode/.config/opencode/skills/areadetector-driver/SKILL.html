@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <meta name="description" content="Write EPICS areaDetector camera/detector drivers – ADDriver subclasses, NDArray allocation and lifecycle, acquisition thread patterns, image modes, shutter control, and iocsh registration" />
+  <title>SKILL</title>
+  <style>
+    html {
+      line-height: 1.5;
+      font-family: Georgia, serif;
+      font-size: 20px;
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      word-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 1em;
+      }
+    }
+    @media print {
+      body {
+        background-color: transparent;
+        color: black;
+        font-size: 12pt;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      font-family: Menlo, Monaco, 'Lucida Console', Consolas, monospace;
+      font-size: 85%;
+      margin: 0;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      background-color: #1a1a1a;
+      border: none;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    span.underline{text-decoration: underline;}
+    div.column{display: inline-block; vertical-align: top; width: 50%;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    ul.task-list{list-style: none;}
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #aaaaaa;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+    div.sourceCode
+      {   }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+    code span.at { color: #7d9029; } /* Attribute */
+    code span.bn { color: #40a070; } /* BaseN */
+    code span.bu { } /* BuiltIn */
+    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+    code span.ch { color: #4070a0; } /* Char */
+    code span.cn { color: #880000; } /* Constant */
+    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+    code span.dt { color: #902000; } /* DataType */
+    code span.dv { color: #40a070; } /* DecVal */
+    code span.er { color: #ff0000; font-weight: bold; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #40a070; } /* Float */
+    code span.fu { color: #06287e; } /* Function */
+    code span.im { } /* Import */
+    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+    code span.op { color: #666666; } /* Operator */
+    code span.ot { color: #007020; } /* Other */
+    code span.pp { color: #bc7a00; } /* Preprocessor */
+    code span.sc { color: #4070a0; } /* SpecialChar */
+    code span.ss { color: #bb6688; } /* SpecialString */
+    code span.st { color: #4070a0; } /* String */
+    code span.va { color: #19177c; } /* Variable */
+    code span.vs { color: #4070a0; } /* VerbatimString */
+    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+  </style>
+  <!--[if lt IE 9]>
+    <script src="//cdnjs.cloudflare.com/ajax/libs/html5shiv/3.7.3/html5shiv-printshiv.min.js"></script>
+  <![endif]-->
+</head>
+<body>
+<h1 id="areadetector-driver-skill">areaDetector Driver Skill</h1>
+<p>You are an expert at writing EPICS areaDetector drivers for cameras and imaging detectors. An areaDetector driver is a C++ class that inherits from <code>ADDriver</code> (which inherits from <code>asynNDArrayDriver</code>, which inherits from <code>asynPortDriver</code>). It acquires image data from hardware and publishes it as <code>NDArray</code> objects to downstream plugins.</p>
+<hr />
+<h2 id="class-hierarchy">1. Class Hierarchy</h2>
+<pre><code>asynPortDriver           (asyn parameter library, virtual read/write methods)
+  └── asynNDArrayDriver   (NDArrayPool, file I/O, array attributes, common params)
+        └── ADDriver       (detector-specific: gain, binning, ROI, image mode, shutter)
+              └── YourDriver  (hardware-specific implementation)</code></pre>
+<hr />
+<h2 id="headers-and-linking">2. Headers and Linking</h2>
+<div class="sourceCode" id="cb2"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="pp">#include </span><span class="im">&quot;ADDriver.h&quot;</span></span></code></pre></div>
+<div class="sourceCode" id="cb3"><pre class="sourceCode makefile"><code class="sourceCode makefile"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># In src/Makefile:</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="dt">LIBRARY_IOC </span><span class="ch">+=</span><span class="st"> myDetector</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="dt">LIB_SRCS </span><span class="ch">+=</span><span class="st"> myDetector.cpp</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="dt">INC </span><span class="ch">+=</span><span class="st"> myDetector.h</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="dt">DBD </span><span class="ch">+=</span><span class="st"> myDetectorSupport.dbd</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="kw">include</span> <span class="ch">$(</span><span class="dt">ADCORE</span><span class="ch">)</span>/ADApp/commonDriverMakefile</span></code></pre></div>
+<p>The <code>commonDriverMakefile</code> handles linking against ADCore, asyn, and all required support libraries. You do NOT need to manually list <code>_LIBS</code> for ADCore dependencies.</p>
+<p>DBD file:</p>
+<pre><code>registrar(myDetectorRegister)</code></pre>
+<hr />
+<h2 id="ndarray-data-types-and-color-modes">3. NDArray Data Types and Color Modes</h2>
+<h3 id="data-types-nddatatype_t">3.1 Data Types (NDDataType_t)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Enum</th>
+<th>Value</th>
+<th>C Type</th>
+<th>Bytes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>NDInt8</code></td>
+<td>0</td>
+<td>epicsInt8</td>
+<td>1</td>
+</tr>
+<tr class="even">
+<td><code>NDUInt8</code></td>
+<td>1</td>
+<td>epicsUInt8</td>
+<td>1</td>
+</tr>
+<tr class="odd">
+<td><code>NDInt16</code></td>
+<td>2</td>
+<td>epicsInt16</td>
+<td>2</td>
+</tr>
+<tr class="even">
+<td><code>NDUInt16</code></td>
+<td>3</td>
+<td>epicsUInt16</td>
+<td>2</td>
+</tr>
+<tr class="odd">
+<td><code>NDInt32</code></td>
+<td>4</td>
+<td>epicsInt32</td>
+<td>4</td>
+</tr>
+<tr class="even">
+<td><code>NDUInt32</code></td>
+<td>5</td>
+<td>epicsUInt32</td>
+<td>4</td>
+</tr>
+<tr class="odd">
+<td><code>NDInt64</code></td>
+<td>6</td>
+<td>epicsInt64</td>
+<td>8</td>
+</tr>
+<tr class="even">
+<td><code>NDUInt64</code></td>
+<td>7</td>
+<td>epicsUInt64</td>
+<td>8</td>
+</tr>
+<tr class="odd">
+<td><code>NDFloat32</code></td>
+<td>8</td>
+<td>epicsFloat32</td>
+<td>4</td>
+</tr>
+<tr class="even">
+<td><code>NDFloat64</code></td>
+<td>9</td>
+<td>epicsFloat64</td>
+<td>8</td>
+</tr>
+</tbody>
+</table>
+<h3 id="color-modes-ndcolormode_t">3.2 Color Modes (NDColorMode_t)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Enum</th>
+<th>Description</th>
+<th>Dimensions</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>NDColorModeMono</code></td>
+<td>Monochrome</td>
+<td>[SizeX, SizeY] (2D)</td>
+</tr>
+<tr class="even">
+<td><code>NDColorModeRGB1</code></td>
+<td>RGB pixel-interleaved</td>
+<td>[3, SizeX, SizeY] (3D)</td>
+</tr>
+<tr class="odd">
+<td><code>NDColorModeRGB2</code></td>
+<td>RGB row-interleaved</td>
+<td>[SizeX, 3, SizeY] (3D)</td>
+</tr>
+<tr class="even">
+<td><code>NDColorModeRGB3</code></td>
+<td>RGB plane-interleaved</td>
+<td>[SizeX, SizeY, 3] (3D)</td>
+</tr>
+<tr class="odd">
+<td><code>NDColorModeBayer</code></td>
+<td>Bayer mosaic</td>
+<td>[SizeX, SizeY] (2D)</td>
+</tr>
+<tr class="even">
+<td><code>NDColorModeYUV444</code></td>
+<td>YUV 4:4:4</td>
+<td>[3, SizeX, SizeY] (3D)</td>
+</tr>
+<tr class="odd">
+<td><code>NDColorModeYUV422</code></td>
+<td>YUV 4:2:2</td>
+<td>[2, SizeX, SizeY] (3D)</td>
+</tr>
+<tr class="even">
+<td><code>NDColorModeYUV411</code></td>
+<td>YUV 4:1:1</td>
+<td>[SizeX, SizeY] (2D)</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="key-addriver-parameters">4. Key ADDriver Parameters</h2>
+<h3 id="acquisition-control">4.1 Acquisition Control</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Parameter String</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ADAcquire</code></td>
+<td>Int32</td>
+<td>Start (1) / Stop (0) acquisition</td>
+</tr>
+<tr class="even">
+<td><code>ADAcquireBusy</code></td>
+<td>Int32</td>
+<td>Busy flag during acquisition</td>
+</tr>
+<tr class="odd">
+<td><code>ADImageMode</code></td>
+<td>Int32</td>
+<td>Single (0), Multiple (1), Continuous (2)</td>
+</tr>
+<tr class="even">
+<td><code>ADTriggerMode</code></td>
+<td>Int32</td>
+<td>Internal (0), External (1)</td>
+</tr>
+<tr class="odd">
+<td><code>ADNumExposures</code></td>
+<td>Int32</td>
+<td>Exposures per image</td>
+</tr>
+<tr class="even">
+<td><code>ADNumImages</code></td>
+<td>Int32</td>
+<td>Total images to acquire (Multiple mode)</td>
+</tr>
+<tr class="odd">
+<td><code>ADAcquireTime</code></td>
+<td>Float64</td>
+<td>Exposure time (seconds)</td>
+</tr>
+<tr class="even">
+<td><code>ADAcquirePeriod</code></td>
+<td>Float64</td>
+<td>Period between images (seconds)</td>
+</tr>
+<tr class="odd">
+<td><code>ADNumExposuresCounter</code></td>
+<td>Int32</td>
+<td>Current exposure count (read-only)</td>
+</tr>
+<tr class="even">
+<td><code>ADNumImagesCounter</code></td>
+<td>Int32</td>
+<td>Current image count (read-only)</td>
+</tr>
+<tr class="odd">
+<td><code>ADTimeRemaining</code></td>
+<td>Float64</td>
+<td>Time remaining in exposure</td>
+</tr>
+</tbody>
+</table>
+<h3 id="detector-configuration">4.2 Detector Configuration</h3>
+<table>
+<colgroup>
+<col style="width: 47%" />
+<col style="width: 16%" />
+<col style="width: 36%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Parameter String</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ADGain</code></td>
+<td>Float64</td>
+<td>Detector gain</td>
+</tr>
+<tr class="even">
+<td><code>ADBinX</code> / <code>ADBinY</code></td>
+<td>Int32</td>
+<td>Binning factors</td>
+</tr>
+<tr class="odd">
+<td><code>ADMinX</code> / <code>ADMinY</code></td>
+<td>Int32</td>
+<td>ROI start position</td>
+</tr>
+<tr class="even">
+<td><code>ADSizeX</code> / <code>ADSizeY</code></td>
+<td>Int32</td>
+<td>ROI size</td>
+</tr>
+<tr class="odd">
+<td><code>ADMaxSizeX</code> / <code>ADMaxSizeY</code></td>
+<td>Int32</td>
+<td>Maximum detector size</td>
+</tr>
+<tr class="even">
+<td><code>ADReverseX</code> / <code>ADReverseY</code></td>
+<td>Int32</td>
+<td>Flip image axes</td>
+</tr>
+<tr class="odd">
+<td><code>ADFrameType</code></td>
+<td>Int32</td>
+<td>Normal (0), Background (1), FlatField (2), DblCorrelation (3)</td>
+</tr>
+<tr class="even">
+<td><code>ADTemperature</code></td>
+<td>Float64</td>
+<td>Set temperature</td>
+</tr>
+<tr class="odd">
+<td><code>ADTemperatureActual</code></td>
+<td>Float64</td>
+<td>Actual temperature (read-only)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="status">4.3 Status</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Parameter String</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ADStatus</code></td>
+<td>Int32</td>
+<td>Detector state (ADStatus_t enum)</td>
+</tr>
+<tr class="even">
+<td><code>ADStatusMessage</code></td>
+<td>Octet</td>
+<td>Status message string</td>
+</tr>
+<tr class="odd">
+<td><code>ADStringToServer</code></td>
+<td>Octet</td>
+<td>Last command sent to hardware</td>
+</tr>
+<tr class="even">
+<td><code>ADStringFromServer</code></td>
+<td>Octet</td>
+<td>Last response from hardware</td>
+</tr>
+</tbody>
+</table>
+<p><strong>ADStatus_t values:</strong> <code>ADStatusIdle</code> (0), <code>ADStatusAcquire</code> (1), <code>ADStatusReadout</code> (2), <code>ADStatusCorrect</code> (3), <code>ADStatusSaving</code> (4), <code>ADStatusAborting</code> (5), <code>ADStatusError</code> (6), <code>ADStatusWaiting</code> (7), <code>ADStatusInitializing</code> (8), <code>ADStatusDisconnected</code> (9), <code>ADStatusAborted</code> (10).</p>
+<h3 id="shutter-control">4.4 Shutter Control</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Parameter String</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ADShutterMode</code></td>
+<td>Int32</td>
+<td>None (0), EPICS PV (1), Detector (2)</td>
+</tr>
+<tr class="even">
+<td><code>ADShutterControl</code></td>
+<td>Int32</td>
+<td>Open (1), Close (0)</td>
+</tr>
+<tr class="odd">
+<td><code>ADShutterControlEPICS</code></td>
+<td>Int32</td>
+<td>EPICS shutter PV control</td>
+</tr>
+<tr class="even">
+<td><code>ADShutterStatus</code></td>
+<td>Int32</td>
+<td>Open (1), Closed (0)</td>
+</tr>
+<tr class="odd">
+<td><code>ADShutterOpenDelay</code></td>
+<td>Float64</td>
+<td>Delay after open (seconds)</td>
+</tr>
+<tr class="even">
+<td><code>ADShutterCloseDelay</code></td>
+<td>Float64</td>
+<td>Delay after close (seconds)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="arrayndarray-common-parameters-from-asynndarraydriver">4.5 Array/NDArray Common Parameters (from asynNDArrayDriver)</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Parameter String</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>NDArraySizeX</code> / <code>Y</code> / <code>Z</code></td>
+<td>Int32</td>
+<td>Actual array dimensions</td>
+</tr>
+<tr class="even">
+<td><code>NDArraySize</code></td>
+<td>Int32</td>
+<td>Total array size in bytes</td>
+</tr>
+<tr class="odd">
+<td><code>NDDataType</code></td>
+<td>Int32</td>
+<td>NDDataType_t enum</td>
+</tr>
+<tr class="even">
+<td><code>NDColorMode</code></td>
+<td>Int32</td>
+<td>NDColorMode_t enum</td>
+</tr>
+<tr class="odd">
+<td><code>NDArrayCounter</code></td>
+<td>Int32</td>
+<td>Image counter</td>
+</tr>
+<tr class="even">
+<td><code>NDArrayCallbacks</code></td>
+<td>Int32</td>
+<td>Enable (1) / Disable (0) array callbacks</td>
+</tr>
+<tr class="odd">
+<td><code>NDUniqueId</code></td>
+<td>Int32</td>
+<td>Unique array ID</td>
+</tr>
+<tr class="even">
+<td><code>NDTimeStamp</code></td>
+<td>Float64</td>
+<td>Array timestamp</td>
+</tr>
+<tr class="odd">
+<td><code>NDNDimensions</code></td>
+<td>Int32</td>
+<td>Number of dimensions</td>
+</tr>
+<tr class="even">
+<td><code>NDFilePath</code></td>
+<td>Octet</td>
+<td>File save path</td>
+</tr>
+<tr class="odd">
+<td><code>NDFileName</code></td>
+<td>Octet</td>
+<td>File name base</td>
+</tr>
+<tr class="even">
+<td><code>NDFileNumber</code></td>
+<td>Int32</td>
+<td>File number</td>
+</tr>
+<tr class="odd">
+<td><code>NDAttributesFile</code></td>
+<td>Octet</td>
+<td>XML attributes file path</td>
+</tr>
+<tr class="even">
+<td><code>NDPoolMaxMemory</code></td>
+<td>Float64</td>
+<td>Max pool memory (bytes)</td>
+</tr>
+<tr class="odd">
+<td><code>NDPoolUsedMemory</code></td>
+<td>Float64</td>
+<td>Used pool memory (bytes)</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="ndarray-lifecycle">5. NDArray Lifecycle</h2>
+<h3 id="allocating-an-ndarray">5.1 Allocating an NDArray</h3>
+<div class="sourceCode" id="cb5"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co">/* 2D monochrome image */</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> ndims <span class="op">=</span> <span class="dv">2</span><span class="op">;</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="dt">size_t</span> dims<span class="op">[</span><span class="dv">2</span><span class="op">];</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>dims<span class="op">[</span><span class="dv">0</span><span class="op">]</span> <span class="op">=</span> sizeX<span class="op">;</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>dims<span class="op">[</span><span class="dv">1</span><span class="op">]</span> <span class="op">=</span> sizeY<span class="op">;</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>NDArray <span class="op">*</span>pArray <span class="op">=</span> <span class="kw">this</span><span class="op">-&gt;</span>pNDArrayPool<span class="op">-&gt;</span>alloc<span class="op">(</span>ndims<span class="op">,</span> dims<span class="op">,</span> NDUInt16<span class="op">,</span> <span class="dv">0</span><span class="op">,</span> NULL<span class="op">);</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="op">(!</span>pArray<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    asynPrint<span class="op">(</span>pasynUserSelf<span class="op">,</span> ASYN_TRACE_ERROR<span class="op">,</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>              <span class="st">&quot;</span><span class="sc">%s</span><span class="st">: error allocating NDArray</span><span class="sc">\n</span><span class="st">&quot;</span><span class="op">,</span> driverName<span class="op">);</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>    setIntegerParam<span class="op">(</span>ADStatus<span class="op">,</span> ADStatusError<span class="op">);</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    callParamCallbacks<span class="op">();</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> asynError<span class="op">;</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>For RGB images:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co">/* RGB1: pixel-interleaved [3, SizeX, SizeY] */</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> ndims <span class="op">=</span> <span class="dv">3</span><span class="op">;</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="dt">size_t</span> dims<span class="op">[</span><span class="dv">3</span><span class="op">]</span> <span class="op">=</span> <span class="op">{</span><span class="dv">3</span><span class="op">,</span> sizeX<span class="op">,</span> sizeY<span class="op">};</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>NDArray <span class="op">*</span>pArray <span class="op">=</span> <span class="kw">this</span><span class="op">-&gt;</span>pNDArrayPool<span class="op">-&gt;</span>alloc<span class="op">(</span>ndims<span class="op">,</span> dims<span class="op">,</span> NDUInt8<span class="op">,</span> <span class="dv">0</span><span class="op">,</span> NULL<span class="op">);</span></span></code></pre></div>
+<h3 id="filling-the-ndarray">5.2 Filling the NDArray</h3>
+<div class="sourceCode" id="cb7"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co">/* Copy raw data from hardware buffer into NDArray */</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>memcpy<span class="op">(</span>pArray<span class="op">-&gt;</span>pData<span class="op">,</span> hardwareBuffer<span class="op">,</span> dataSize<span class="op">);</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="co">/* Or fill directly */</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>epicsUInt16 <span class="op">*</span>pData <span class="op">=</span> <span class="op">(</span>epicsUInt16 <span class="op">*)</span>pArray<span class="op">-&gt;</span>pData<span class="op">;</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> y <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> y <span class="op">&lt;</span> sizeY<span class="op">;</span> y<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> x <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> x <span class="op">&lt;</span> sizeX<span class="op">;</span> x<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>        pData<span class="op">[</span>y <span class="op">*</span> sizeX <span class="op">+</span> x<span class="op">]</span> <span class="op">=</span> readPixel<span class="op">(</span>x<span class="op">,</span> y<span class="op">);</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<h3 id="setting-array-metadata">5.3 Setting Array Metadata</h3>
+<div class="sourceCode" id="cb8"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co">/* Set unique ID and timestamps */</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>pArray<span class="op">-&gt;</span>uniqueId <span class="op">=</span> imageCounter<span class="op">;</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>pArray<span class="op">-&gt;</span>timeStamp <span class="op">=</span> startTime<span class="op">;</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>updateTimeStamp<span class="op">(&amp;</span>pArray<span class="op">-&gt;</span>epicsTS<span class="op">);</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="co">/* Get array info (sets colorMode, dimension info, etc.) */</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="dt">NDArrayInfo_t</span> arrayInfo<span class="op">;</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>pArray<span class="op">-&gt;</span>getInfo<span class="op">(&amp;</span>arrayInfo<span class="op">);</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="co">/* Set array-level parameters */</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>setIntegerParam<span class="op">(</span>NDArraySize<span class="op">,</span>  <span class="op">(</span><span class="dt">int</span><span class="op">)</span>arrayInfo<span class="op">.</span>totalBytes<span class="op">);</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>setIntegerParam<span class="op">(</span>NDArraySizeX<span class="op">,</span> <span class="op">(</span><span class="dt">int</span><span class="op">)</span>dims<span class="op">[</span><span class="dv">0</span><span class="op">]);</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>setIntegerParam<span class="op">(</span>NDArraySizeY<span class="op">,</span> <span class="op">(</span><span class="dt">int</span><span class="op">)</span>dims<span class="op">[</span><span class="dv">1</span><span class="op">]);</span></span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>setIntegerParam<span class="op">(</span>NDDataType<span class="op">,</span>   NDUInt16<span class="op">);</span></span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>setIntegerParam<span class="op">(</span>NDColorMode<span class="op">,</span>  NDColorModeMono<span class="op">);</span></span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>setIntegerParam<span class="op">(</span>NDUniqueId<span class="op">,</span>   pArray<span class="op">-&gt;</span>uniqueId<span class="op">);</span></span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>setDoubleParam<span class="op">(</span>NDTimeStamp<span class="op">,</span>   pArray<span class="op">-&gt;</span>timeStamp<span class="op">);</span></span></code></pre></div>
+<h3 id="adding-attributes">5.4 Adding Attributes</h3>
+<div class="sourceCode" id="cb9"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co">/* Attributes loaded from XML file are added automatically via: */</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>getAttributes<span class="op">(</span>pArray<span class="op">-&gt;</span>pAttributeList<span class="op">);</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="co">/* Add driver-specific attributes manually */</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="dt">double</span> temperature<span class="op">;</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>getDoubleParam<span class="op">(</span>ADTemperatureActual<span class="op">,</span> <span class="op">&amp;</span>temperature<span class="op">);</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>pArray<span class="op">-&gt;</span>pAttributeList<span class="op">-&gt;</span>add<span class="op">(</span><span class="st">&quot;Temperature&quot;</span><span class="op">,</span> <span class="st">&quot;Detector temperature&quot;</span><span class="op">,</span></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>                             NDAttrFloat64<span class="op">,</span> <span class="op">&amp;</span>temperature<span class="op">);</span></span></code></pre></div>
+<h3 id="publishing-to-plugins-callbacks">5.5 Publishing to Plugins (Callbacks)</h3>
+<div class="sourceCode" id="cb10"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co">/* Update counters */</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> imageCounter<span class="op">;</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>getIntegerParam<span class="op">(</span>NDArrayCounter<span class="op">,</span> <span class="op">&amp;</span>imageCounter<span class="op">);</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>imageCounter<span class="op">++;</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>setIntegerParam<span class="op">(</span>NDArrayCounter<span class="op">,</span> imageCounter<span class="op">);</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>setIntegerParam<span class="op">(</span>ADNumImagesCounter<span class="op">,</span> imageCounter<span class="op">);</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a><span class="co">/* Publish the array to all registered plugins */</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>callParamCallbacks<span class="op">();</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>doCallbacksGenericPointer<span class="op">(</span>pArray<span class="op">,</span> NDArrayData<span class="op">,</span> <span class="dv">0</span><span class="op">);</span></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a><span class="co">/* Release the array (decrement reference count) */</span></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>pArray<span class="op">-&gt;</span>release<span class="op">();</span></span></code></pre></div>
+<p><strong>CRITICAL:</strong> Always call <code>pArray-&gt;release()</code> after <code>doCallbacksGenericPointer()</code>. Plugins that need the array will call <code>reserve()</code> to increment the reference count. When the reference count reaches 0, the array is returned to the pool.</p>
+<hr />
+<h2 id="acquisition-thread-pattern">6. Acquisition Thread Pattern</h2>
+<div class="sourceCode" id="cb11"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="at">static</span> <span class="dt">void</span> acquireTaskC<span class="op">(</span><span class="dt">void</span> <span class="op">*</span>drvPvt<span class="op">)</span></span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    myDetector <span class="op">*</span>pPvt <span class="op">=</span> <span class="op">(</span>myDetector <span class="op">*)</span>drvPvt<span class="op">;</span></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>    pPvt<span class="op">-&gt;</span>acquireTask<span class="op">();</span></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> myDetector<span class="op">::</span>acquireTask<span class="op">()</span></span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> acquire<span class="op">,</span> imageMode<span class="op">,</span> numImages<span class="op">,</span> imageCounter<span class="op">;</span></span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span> acquireTime<span class="op">,</span> acquirePeriod<span class="op">,</span> elapsedTime<span class="op">,</span> delay<span class="op">;</span></span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>    epicsTimeStamp startTime<span class="op">,</span> endTime<span class="op">;</span></span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> status <span class="op">=</span> asynSuccess<span class="op">;</span></span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a>    lock<span class="op">();</span></span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-16"><a href="#cb11-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> <span class="op">(</span><span class="dv">1</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb11-17"><a href="#cb11-17" aria-hidden="true" tabindex="-1"></a>        <span class="co">/* Wait for the acquire command */</span></span>
+<span id="cb11-18"><a href="#cb11-18" aria-hidden="true" tabindex="-1"></a>        <span class="cf">while</span> <span class="op">(</span><span class="dv">1</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb11-19"><a href="#cb11-19" aria-hidden="true" tabindex="-1"></a>            getIntegerParam<span class="op">(</span>ADAcquire<span class="op">,</span> <span class="op">&amp;</span>acquire<span class="op">);</span></span>
+<span id="cb11-20"><a href="#cb11-20" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="op">(</span>acquire<span class="op">)</span> <span class="cf">break</span><span class="op">;</span></span>
+<span id="cb11-21"><a href="#cb11-21" aria-hidden="true" tabindex="-1"></a>            unlock<span class="op">();</span></span>
+<span id="cb11-22"><a href="#cb11-22" aria-hidden="true" tabindex="-1"></a>            epicsEventWait<span class="op">(</span><span class="va">startEventId_</span><span class="op">);</span></span>
+<span id="cb11-23"><a href="#cb11-23" aria-hidden="true" tabindex="-1"></a>            lock<span class="op">();</span></span>
+<span id="cb11-24"><a href="#cb11-24" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb11-25"><a href="#cb11-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-26"><a href="#cb11-26" aria-hidden="true" tabindex="-1"></a>        <span class="co">/* Get acquisition parameters */</span></span>
+<span id="cb11-27"><a href="#cb11-27" aria-hidden="true" tabindex="-1"></a>        getIntegerParam<span class="op">(</span>ADImageMode<span class="op">,</span> <span class="op">&amp;</span>imageMode<span class="op">);</span></span>
+<span id="cb11-28"><a href="#cb11-28" aria-hidden="true" tabindex="-1"></a>        getIntegerParam<span class="op">(</span>ADNumImages<span class="op">,</span> <span class="op">&amp;</span>numImages<span class="op">);</span></span>
+<span id="cb11-29"><a href="#cb11-29" aria-hidden="true" tabindex="-1"></a>        getDoubleParam<span class="op">(</span>ADAcquireTime<span class="op">,</span> <span class="op">&amp;</span>acquireTime<span class="op">);</span></span>
+<span id="cb11-30"><a href="#cb11-30" aria-hidden="true" tabindex="-1"></a>        getDoubleParam<span class="op">(</span>ADAcquirePeriod<span class="op">,</span> <span class="op">&amp;</span>acquirePeriod<span class="op">);</span></span>
+<span id="cb11-31"><a href="#cb11-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-32"><a href="#cb11-32" aria-hidden="true" tabindex="-1"></a>        <span class="co">/* Reset counters */</span></span>
+<span id="cb11-33"><a href="#cb11-33" aria-hidden="true" tabindex="-1"></a>        setIntegerParam<span class="op">(</span>ADNumImagesCounter<span class="op">,</span> <span class="dv">0</span><span class="op">);</span></span>
+<span id="cb11-34"><a href="#cb11-34" aria-hidden="true" tabindex="-1"></a>        setIntegerParam<span class="op">(</span>ADStatus<span class="op">,</span> ADStatusAcquire<span class="op">);</span></span>
+<span id="cb11-35"><a href="#cb11-35" aria-hidden="true" tabindex="-1"></a>        callParamCallbacks<span class="op">();</span></span>
+<span id="cb11-36"><a href="#cb11-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-37"><a href="#cb11-37" aria-hidden="true" tabindex="-1"></a>        <span class="co">/* Acquisition loop */</span></span>
+<span id="cb11-38"><a href="#cb11-38" aria-hidden="true" tabindex="-1"></a>        <span class="cf">while</span> <span class="op">(</span><span class="dv">1</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb11-39"><a href="#cb11-39" aria-hidden="true" tabindex="-1"></a>            epicsTimeGetCurrent<span class="op">(&amp;</span>startTime<span class="op">);</span></span>
+<span id="cb11-40"><a href="#cb11-40" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-41"><a href="#cb11-41" aria-hidden="true" tabindex="-1"></a>            <span class="co">/* === Acquire one image from hardware === */</span></span>
+<span id="cb11-42"><a href="#cb11-42" aria-hidden="true" tabindex="-1"></a>            unlock<span class="op">();</span></span>
+<span id="cb11-43"><a href="#cb11-43" aria-hidden="true" tabindex="-1"></a>            status <span class="op">=</span> acquireImage<span class="op">(</span>acquireTime<span class="op">);</span></span>
+<span id="cb11-44"><a href="#cb11-44" aria-hidden="true" tabindex="-1"></a>            lock<span class="op">();</span></span>
+<span id="cb11-45"><a href="#cb11-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-46"><a href="#cb11-46" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="op">(</span>status <span class="op">!=</span> asynSuccess<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb11-47"><a href="#cb11-47" aria-hidden="true" tabindex="-1"></a>                setIntegerParam<span class="op">(</span>ADAcquire<span class="op">,</span> <span class="dv">0</span><span class="op">);</span></span>
+<span id="cb11-48"><a href="#cb11-48" aria-hidden="true" tabindex="-1"></a>                setIntegerParam<span class="op">(</span>ADStatus<span class="op">,</span> ADStatusError<span class="op">);</span></span>
+<span id="cb11-49"><a href="#cb11-49" aria-hidden="true" tabindex="-1"></a>                setStringParam<span class="op">(</span>ADStatusMessage<span class="op">,</span> <span class="st">&quot;Acquisition error&quot;</span><span class="op">);</span></span>
+<span id="cb11-50"><a href="#cb11-50" aria-hidden="true" tabindex="-1"></a>                callParamCallbacks<span class="op">();</span></span>
+<span id="cb11-51"><a href="#cb11-51" aria-hidden="true" tabindex="-1"></a>                <span class="cf">break</span><span class="op">;</span></span>
+<span id="cb11-52"><a href="#cb11-52" aria-hidden="true" tabindex="-1"></a>            <span class="op">}</span></span>
+<span id="cb11-53"><a href="#cb11-53" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-54"><a href="#cb11-54" aria-hidden="true" tabindex="-1"></a>            <span class="co">/* Allocate, fill, and publish the NDArray (see Section 5) */</span></span>
+<span id="cb11-55"><a href="#cb11-55" aria-hidden="true" tabindex="-1"></a>            publishImage<span class="op">();</span></span>
+<span id="cb11-56"><a href="#cb11-56" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-57"><a href="#cb11-57" aria-hidden="true" tabindex="-1"></a>            <span class="co">/* Check if acquisition is complete */</span></span>
+<span id="cb11-58"><a href="#cb11-58" aria-hidden="true" tabindex="-1"></a>            getIntegerParam<span class="op">(</span>ADNumImagesCounter<span class="op">,</span> <span class="op">&amp;</span>imageCounter<span class="op">);</span></span>
+<span id="cb11-59"><a href="#cb11-59" aria-hidden="true" tabindex="-1"></a>            getIntegerParam<span class="op">(</span>ADAcquire<span class="op">,</span> <span class="op">&amp;</span>acquire<span class="op">);</span></span>
+<span id="cb11-60"><a href="#cb11-60" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-61"><a href="#cb11-61" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="op">(!</span>acquire<span class="op">)</span> <span class="cf">break</span><span class="op">;</span>  <span class="co">/* User stopped acquisition */</span></span>
+<span id="cb11-62"><a href="#cb11-62" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-63"><a href="#cb11-63" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="op">(</span>imageMode <span class="op">==</span> ADImageSingle<span class="op">)</span> <span class="cf">break</span><span class="op">;</span></span>
+<span id="cb11-64"><a href="#cb11-64" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="op">(</span>imageMode <span class="op">==</span> ADImageMultiple <span class="op">&amp;&amp;</span> imageCounter <span class="op">&gt;=</span> numImages<span class="op">)</span> <span class="cf">break</span><span class="op">;</span></span>
+<span id="cb11-65"><a href="#cb11-65" aria-hidden="true" tabindex="-1"></a>            <span class="co">/* ADImageContinuous: continue forever */</span></span>
+<span id="cb11-66"><a href="#cb11-66" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-67"><a href="#cb11-67" aria-hidden="true" tabindex="-1"></a>            <span class="co">/* Inter-frame delay */</span></span>
+<span id="cb11-68"><a href="#cb11-68" aria-hidden="true" tabindex="-1"></a>            epicsTimeGetCurrent<span class="op">(&amp;</span>endTime<span class="op">);</span></span>
+<span id="cb11-69"><a href="#cb11-69" aria-hidden="true" tabindex="-1"></a>            elapsedTime <span class="op">=</span> epicsTimeDiffInSeconds<span class="op">(&amp;</span>endTime<span class="op">,</span> <span class="op">&amp;</span>startTime<span class="op">);</span></span>
+<span id="cb11-70"><a href="#cb11-70" aria-hidden="true" tabindex="-1"></a>            delay <span class="op">=</span> acquirePeriod <span class="op">-</span> elapsedTime<span class="op">;</span></span>
+<span id="cb11-71"><a href="#cb11-71" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> <span class="op">(</span>delay <span class="op">&gt;</span> <span class="fl">0.0</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb11-72"><a href="#cb11-72" aria-hidden="true" tabindex="-1"></a>                unlock<span class="op">();</span></span>
+<span id="cb11-73"><a href="#cb11-73" aria-hidden="true" tabindex="-1"></a>                epicsEventWaitWithTimeout<span class="op">(</span><span class="va">stopEventId_</span><span class="op">,</span> delay<span class="op">);</span></span>
+<span id="cb11-74"><a href="#cb11-74" aria-hidden="true" tabindex="-1"></a>                lock<span class="op">();</span></span>
+<span id="cb11-75"><a href="#cb11-75" aria-hidden="true" tabindex="-1"></a>            <span class="op">}</span></span>
+<span id="cb11-76"><a href="#cb11-76" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb11-77"><a href="#cb11-77" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-78"><a href="#cb11-78" aria-hidden="true" tabindex="-1"></a>        <span class="co">/* Acquisition complete */</span></span>
+<span id="cb11-79"><a href="#cb11-79" aria-hidden="true" tabindex="-1"></a>        setIntegerParam<span class="op">(</span>ADAcquire<span class="op">,</span> <span class="dv">0</span><span class="op">);</span></span>
+<span id="cb11-80"><a href="#cb11-80" aria-hidden="true" tabindex="-1"></a>        setIntegerParam<span class="op">(</span>ADStatus<span class="op">,</span> ADStatusIdle<span class="op">);</span></span>
+<span id="cb11-81"><a href="#cb11-81" aria-hidden="true" tabindex="-1"></a>        callParamCallbacks<span class="op">();</span></span>
+<span id="cb11-82"><a href="#cb11-82" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb11-83"><a href="#cb11-83" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<hr />
+<h2 id="constructor-pattern">7. Constructor Pattern</h2>
+<div class="sourceCode" id="cb12"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>myDetector<span class="op">::</span>myDetector<span class="op">(</span><span class="at">const</span> <span class="dt">char</span> <span class="op">*</span>portName<span class="op">,</span> <span class="at">const</span> <span class="dt">char</span> <span class="op">*</span>commPort<span class="op">,</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>                       <span class="dt">int</span> maxSizeX<span class="op">,</span> <span class="dt">int</span> maxSizeY<span class="op">,</span> <span class="dt">NDDataType_t</span> dataType<span class="op">,</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>                       <span class="dt">int</span> maxBuffers<span class="op">,</span> <span class="dt">size_t</span> maxMemory<span class="op">,</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>                       <span class="dt">int</span> priority<span class="op">,</span> <span class="dt">int</span> stackSize<span class="op">)</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">:</span> ADDriver<span class="op">(</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>        portName<span class="op">,</span>          <span class="co">/* Port name */</span></span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>        <span class="dv">1</span><span class="op">,</span>                 <span class="co">/* maxAddr */</span></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>        NUM_MY_PARAMS<span class="op">,</span>     <span class="co">/* Number of additional parameters */</span></span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>        maxBuffers<span class="op">,</span>        <span class="co">/* Max NDArray buffers in pool (0 = unlimited) */</span></span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>        maxMemory<span class="op">,</span>         <span class="co">/* Max NDArray pool memory (0 = unlimited) */</span></span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>        asynGenericPointerMask<span class="op">,</span>  <span class="co">/* Additional interface mask */</span></span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>        asynGenericPointerMask<span class="op">,</span>  <span class="co">/* Additional interrupt mask */</span></span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>        ASYN_CANBLOCK<span class="op">,</span>     <span class="co">/* asynFlags (CANBLOCK for blocking I/O) */</span></span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>        <span class="dv">1</span><span class="op">,</span>                 <span class="co">/* autoConnect */</span></span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>        priority<span class="op">,</span>          <span class="co">/* Priority (0 = default) */</span></span>
+<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>        stackSize<span class="op">)</span>         <span class="co">/* Stack size (0 = default) */</span></span>
+<span id="cb12-17"><a href="#cb12-17" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb12-18"><a href="#cb12-18" aria-hidden="true" tabindex="-1"></a>    <span class="co">/* Create driver-specific parameters */</span></span>
+<span id="cb12-19"><a href="#cb12-19" aria-hidden="true" tabindex="-1"></a>    createParam<span class="op">(</span><span class="st">&quot;MY_PARAM&quot;</span><span class="op">,</span> asynParamFloat64<span class="op">,</span> <span class="op">&amp;</span><span class="va">myParam_</span><span class="op">);</span></span>
+<span id="cb12-20"><a href="#cb12-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-21"><a href="#cb12-21" aria-hidden="true" tabindex="-1"></a>    <span class="co">/* Set detector information */</span></span>
+<span id="cb12-22"><a href="#cb12-22" aria-hidden="true" tabindex="-1"></a>    setStringParam<span class="op">(</span>ADManufacturer<span class="op">,</span> <span class="st">&quot;My Company&quot;</span><span class="op">);</span></span>
+<span id="cb12-23"><a href="#cb12-23" aria-hidden="true" tabindex="-1"></a>    setStringParam<span class="op">(</span>ADModel<span class="op">,</span> <span class="st">&quot;Model X&quot;</span><span class="op">);</span></span>
+<span id="cb12-24"><a href="#cb12-24" aria-hidden="true" tabindex="-1"></a>    setIntegerParam<span class="op">(</span>ADMaxSizeX<span class="op">,</span> maxSizeX<span class="op">);</span></span>
+<span id="cb12-25"><a href="#cb12-25" aria-hidden="true" tabindex="-1"></a>    setIntegerParam<span class="op">(</span>ADMaxSizeY<span class="op">,</span> maxSizeY<span class="op">);</span></span>
+<span id="cb12-26"><a href="#cb12-26" aria-hidden="true" tabindex="-1"></a>    setIntegerParam<span class="op">(</span>ADSizeX<span class="op">,</span> maxSizeX<span class="op">);</span></span>
+<span id="cb12-27"><a href="#cb12-27" aria-hidden="true" tabindex="-1"></a>    setIntegerParam<span class="op">(</span>ADSizeY<span class="op">,</span> maxSizeY<span class="op">);</span></span>
+<span id="cb12-28"><a href="#cb12-28" aria-hidden="true" tabindex="-1"></a>    setIntegerParam<span class="op">(</span>NDDataType<span class="op">,</span> dataType<span class="op">);</span></span>
+<span id="cb12-29"><a href="#cb12-29" aria-hidden="true" tabindex="-1"></a>    setIntegerParam<span class="op">(</span>NDColorMode<span class="op">,</span> NDColorModeMono<span class="op">);</span></span>
+<span id="cb12-30"><a href="#cb12-30" aria-hidden="true" tabindex="-1"></a>    setIntegerParam<span class="op">(</span>ADImageMode<span class="op">,</span> ADImageContinuous<span class="op">);</span></span>
+<span id="cb12-31"><a href="#cb12-31" aria-hidden="true" tabindex="-1"></a>    setIntegerParam<span class="op">(</span>ADStatus<span class="op">,</span> ADStatusIdle<span class="op">);</span></span>
+<span id="cb12-32"><a href="#cb12-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-33"><a href="#cb12-33" aria-hidden="true" tabindex="-1"></a>    <span class="co">/* Create events for acquisition thread synchronization */</span></span>
+<span id="cb12-34"><a href="#cb12-34" aria-hidden="true" tabindex="-1"></a>    <span class="va">startEventId_</span> <span class="op">=</span> epicsEventCreate<span class="op">(</span>epicsEventEmpty<span class="op">);</span></span>
+<span id="cb12-35"><a href="#cb12-35" aria-hidden="true" tabindex="-1"></a>    <span class="va">stopEventId_</span>  <span class="op">=</span> epicsEventCreate<span class="op">(</span>epicsEventEmpty<span class="op">);</span></span>
+<span id="cb12-36"><a href="#cb12-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-37"><a href="#cb12-37" aria-hidden="true" tabindex="-1"></a>    <span class="co">/* Connect to hardware (if network-based) */</span></span>
+<span id="cb12-38"><a href="#cb12-38" aria-hidden="true" tabindex="-1"></a>    pasynOctetSyncIO<span class="op">-&gt;</span><span class="fu">connect</span><span class="op">(</span>commPort<span class="op">,</span> <span class="dv">0</span><span class="op">,</span> <span class="op">&amp;</span><span class="va">pasynUserComm_</span><span class="op">,</span> NULL<span class="op">);</span></span>
+<span id="cb12-39"><a href="#cb12-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-40"><a href="#cb12-40" aria-hidden="true" tabindex="-1"></a>    <span class="co">/* Create the acquisition thread */</span></span>
+<span id="cb12-41"><a href="#cb12-41" aria-hidden="true" tabindex="-1"></a>    epicsThreadCreate<span class="op">(</span><span class="st">&quot;myDetAcquire&quot;</span><span class="op">,</span></span>
+<span id="cb12-42"><a href="#cb12-42" aria-hidden="true" tabindex="-1"></a>        epicsThreadPriorityMedium<span class="op">,</span></span>
+<span id="cb12-43"><a href="#cb12-43" aria-hidden="true" tabindex="-1"></a>        epicsThreadGetStackSize<span class="op">(</span>epicsThreadStackMedium<span class="op">),</span></span>
+<span id="cb12-44"><a href="#cb12-44" aria-hidden="true" tabindex="-1"></a>        acquireTaskC<span class="op">,</span> <span class="kw">this</span><span class="op">);</span></span>
+<span id="cb12-45"><a href="#cb12-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-46"><a href="#cb12-46" aria-hidden="true" tabindex="-1"></a>    callParamCallbacks<span class="op">();</span></span>
+<span id="cb12-47"><a href="#cb12-47" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<hr />
+<h2 id="writeint32-override">8. writeInt32 Override</h2>
+<div class="sourceCode" id="cb13"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>asynStatus myDetector<span class="op">::</span>writeInt32<span class="op">(</span>asynUser <span class="op">*</span>pasynUser<span class="op">,</span> epicsInt32 value<span class="op">)</span></span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> function <span class="op">=</span> pasynUser<span class="op">-&gt;</span>reason<span class="op">;</span></span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    asynStatus status <span class="op">=</span> asynSuccess<span class="op">;</span></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>    <span class="co">/* Set the parameter value in the library */</span></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>    status <span class="op">=</span> ADDriver<span class="op">::</span>writeInt32<span class="op">(</span>pasynUser<span class="op">,</span> value<span class="op">);</span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>function <span class="op">==</span> ADAcquire<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(</span>value<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>            <span class="co">/* Start acquisition -- signal the acquire thread */</span></span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>            epicsEventSignal<span class="op">(</span><span class="va">startEventId_</span><span class="op">);</span></span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span> <span class="cf">else</span> <span class="op">{</span></span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>            <span class="co">/* Stop acquisition -- signal the stop event */</span></span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a>            epicsEventSignal<span class="op">(</span><span class="va">stopEventId_</span><span class="op">);</span></span>
+<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb13-18"><a href="#cb13-18" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span> <span class="cf">if</span> <span class="op">(</span>function <span class="op">==</span> ADImageMode<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb13-19"><a href="#cb13-19" aria-hidden="true" tabindex="-1"></a>        <span class="co">/* Handle image mode change */</span></span>
+<span id="cb13-20"><a href="#cb13-20" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb13-21"><a href="#cb13-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span> <span class="cf">if</span> <span class="op">(</span>function <span class="op">==</span> <span class="va">myParam_</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb13-22"><a href="#cb13-22" aria-hidden="true" tabindex="-1"></a>        <span class="co">/* Handle driver-specific parameter */</span></span>
+<span id="cb13-23"><a href="#cb13-23" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb13-24"><a href="#cb13-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-25"><a href="#cb13-25" aria-hidden="true" tabindex="-1"></a>    callParamCallbacks<span class="op">();</span></span>
+<span id="cb13-26"><a href="#cb13-26" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> status<span class="op">;</span></span>
+<span id="cb13-27"><a href="#cb13-27" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<hr />
+<h2 id="shutter-control-1">9. Shutter Control</h2>
+<div class="sourceCode" id="cb14"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> myDetector<span class="op">::</span>setShutter<span class="op">(</span><span class="dt">int</span> open<span class="op">)</span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    <span class="co">/* Call base class to handle EPICS PV shutter and delays */</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    ADDriver<span class="op">::</span>setShutter<span class="op">(</span>open<span class="op">);</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">int</span> shutterMode<span class="op">;</span></span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>    getIntegerParam<span class="op">(</span>ADShutterMode<span class="op">,</span> <span class="op">&amp;</span>shutterMode<span class="op">);</span></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>shutterMode <span class="op">==</span> ADShutterModeDetector<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>        <span class="co">/* Control hardware shutter directly */</span></span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="op">(</span>open<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>            sendCommand<span class="op">(</span><span class="st">&quot;SHUTTER OPEN&quot;</span><span class="op">);</span></span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span> <span class="cf">else</span> <span class="op">{</span></span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a>            sendCommand<span class="op">(</span><span class="st">&quot;SHUTTER CLOSE&quot;</span><span class="op">);</span></span>
+<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb14-16"><a href="#cb14-16" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb14-17"><a href="#cb14-17" aria-hidden="true" tabindex="-1"></a>    <span class="co">/* For ADShutterModeEPICS, the base class handles it via PV */</span></span>
+<span id="cb14-18"><a href="#cb14-18" aria-hidden="true" tabindex="-1"></a>    <span class="co">/* For ADShutterModeNone, nothing to do */</span></span>
+<span id="cb14-19"><a href="#cb14-19" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<hr />
+<h2 id="database-template">10. Database Template</h2>
+<pre><code># myDetector.template
+include &quot;ADBase.template&quot;
+
+# Driver-specific records
+record(ao, &quot;$(P)$(R)MyParam&quot;) {
+    field(DTYP, &quot;asynFloat64&quot;)
+    field(OUT,  &quot;@asyn($(PORT),$(ADDR=0),$(TIMEOUT=1))MY_PARAM&quot;)
+    field(PREC, &quot;3&quot;)
+    field(PINI, &quot;YES&quot;)
+    info(autosaveFields, &quot;VAL&quot;)
+}
+
+record(ai, &quot;$(P)$(R)MyParam_RBV&quot;) {
+    field(DTYP, &quot;asynFloat64&quot;)
+    field(INP,  &quot;@asyn($(PORT),$(ADDR=0),$(TIMEOUT=1))MY_PARAM&quot;)
+    field(PREC, &quot;3&quot;)
+    field(SCAN, &quot;I/O Intr&quot;)
+}</code></pre>
+<p>The <code>include "ADBase.template"</code> line pulls in all standard detector records (acquire, image mode, gain, binning, ROI, status, shutter, temperature, etc.).</p>
+<hr />
+<h2 id="ioc-shell-registration">11. IOC Shell Registration</h2>
+<div class="sourceCode" id="cb16"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="at">extern</span> <span class="st">&quot;C&quot;</span> <span class="op">{</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> myDetectorConfig<span class="op">(</span><span class="at">const</span> <span class="dt">char</span> <span class="op">*</span>portName<span class="op">,</span> <span class="at">const</span> <span class="dt">char</span> <span class="op">*</span>commPort<span class="op">,</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>                      <span class="dt">int</span> maxSizeX<span class="op">,</span> <span class="dt">int</span> maxSizeY<span class="op">,</span> <span class="dt">int</span> dataType<span class="op">,</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>                      <span class="dt">int</span> maxBuffers<span class="op">,</span> <span class="dt">int</span> maxMemory<span class="op">,</span></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>                      <span class="dt">int</span> priority<span class="op">,</span> <span class="dt">int</span> stackSize<span class="op">)</span></span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a><span class="op">{</span></span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">new</span> myDetector<span class="op">(</span>portName<span class="op">,</span> commPort<span class="op">,</span> maxSizeX<span class="op">,</span> maxSizeY<span class="op">,</span></span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>                   <span class="op">(</span><span class="dt">NDDataType_t</span><span class="op">)</span>dataType<span class="op">,</span> maxBuffers<span class="op">,</span> <span class="op">(</span><span class="dt">size_t</span><span class="op">)</span>maxMemory<span class="op">,</span></span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>                   priority<span class="op">,</span> stackSize<span class="op">);</span></span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> asynSuccess<span class="op">;</span></span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a><span class="at">static</span> <span class="at">const</span> iocshArg arg0 <span class="op">=</span> <span class="op">{</span><span class="st">&quot;Port name&quot;</span><span class="op">,</span>     iocshArgString<span class="op">};</span></span>
+<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a><span class="at">static</span> <span class="at">const</span> iocshArg arg1 <span class="op">=</span> <span class="op">{</span><span class="st">&quot;Comm port&quot;</span><span class="op">,</span>     iocshArgString<span class="op">};</span></span>
+<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a><span class="at">static</span> <span class="at">const</span> iocshArg arg2 <span class="op">=</span> <span class="op">{</span><span class="st">&quot;Max X size&quot;</span><span class="op">,</span>    iocshArgInt<span class="op">};</span></span>
+<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a><span class="at">static</span> <span class="at">const</span> iocshArg arg3 <span class="op">=</span> <span class="op">{</span><span class="st">&quot;Max Y size&quot;</span><span class="op">,</span>    iocshArgInt<span class="op">};</span></span>
+<span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a><span class="at">static</span> <span class="at">const</span> iocshArg arg4 <span class="op">=</span> <span class="op">{</span><span class="st">&quot;Data type&quot;</span><span class="op">,</span>     iocshArgInt<span class="op">};</span></span>
+<span id="cb16-19"><a href="#cb16-19" aria-hidden="true" tabindex="-1"></a><span class="at">static</span> <span class="at">const</span> iocshArg arg5 <span class="op">=</span> <span class="op">{</span><span class="st">&quot;Max buffers&quot;</span><span class="op">,</span>   iocshArgInt<span class="op">};</span></span>
+<span id="cb16-20"><a href="#cb16-20" aria-hidden="true" tabindex="-1"></a><span class="at">static</span> <span class="at">const</span> iocshArg arg6 <span class="op">=</span> <span class="op">{</span><span class="st">&quot;Max memory&quot;</span><span class="op">,</span>    iocshArgInt<span class="op">};</span></span>
+<span id="cb16-21"><a href="#cb16-21" aria-hidden="true" tabindex="-1"></a><span class="at">static</span> <span class="at">const</span> iocshArg arg7 <span class="op">=</span> <span class="op">{</span><span class="st">&quot;Priority&quot;</span><span class="op">,</span>      iocshArgInt<span class="op">};</span></span>
+<span id="cb16-22"><a href="#cb16-22" aria-hidden="true" tabindex="-1"></a><span class="at">static</span> <span class="at">const</span> iocshArg arg8 <span class="op">=</span> <span class="op">{</span><span class="st">&quot;Stack size&quot;</span><span class="op">,</span>    iocshArgInt<span class="op">};</span></span>
+<span id="cb16-23"><a href="#cb16-23" aria-hidden="true" tabindex="-1"></a><span class="at">static</span> <span class="at">const</span> iocshArg <span class="op">*</span>args<span class="op">[]</span> <span class="op">=</span> <span class="op">{&amp;</span>arg0<span class="op">,</span> <span class="op">&amp;</span>arg1<span class="op">,</span> <span class="op">&amp;</span>arg2<span class="op">,</span> <span class="op">&amp;</span>arg3<span class="op">,</span></span>
+<span id="cb16-24"><a href="#cb16-24" aria-hidden="true" tabindex="-1"></a>                                  <span class="op">&amp;</span>arg4<span class="op">,</span> <span class="op">&amp;</span>arg5<span class="op">,</span> <span class="op">&amp;</span>arg6<span class="op">,</span> <span class="op">&amp;</span>arg7<span class="op">,</span> <span class="op">&amp;</span>arg8<span class="op">};</span></span>
+<span id="cb16-25"><a href="#cb16-25" aria-hidden="true" tabindex="-1"></a><span class="at">static</span> <span class="at">const</span> iocshFuncDef configDef <span class="op">=</span> <span class="op">{</span><span class="st">&quot;myDetectorConfig&quot;</span><span class="op">,</span> <span class="dv">9</span><span class="op">,</span> args<span class="op">};</span></span>
+<span id="cb16-26"><a href="#cb16-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-27"><a href="#cb16-27" aria-hidden="true" tabindex="-1"></a><span class="at">static</span> <span class="dt">void</span> configCallFunc<span class="op">(</span><span class="at">const</span> iocshArgBuf <span class="op">*</span>args<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb16-28"><a href="#cb16-28" aria-hidden="true" tabindex="-1"></a>    myDetectorConfig<span class="op">(</span>args<span class="op">[</span><span class="dv">0</span><span class="op">].</span>sval<span class="op">,</span> args<span class="op">[</span><span class="dv">1</span><span class="op">].</span>sval<span class="op">,</span> args<span class="op">[</span><span class="dv">2</span><span class="op">].</span>ival<span class="op">,</span> args<span class="op">[</span><span class="dv">3</span><span class="op">].</span>ival<span class="op">,</span></span>
+<span id="cb16-29"><a href="#cb16-29" aria-hidden="true" tabindex="-1"></a>                      args<span class="op">[</span><span class="dv">4</span><span class="op">].</span>ival<span class="op">,</span> args<span class="op">[</span><span class="dv">5</span><span class="op">].</span>ival<span class="op">,</span> args<span class="op">[</span><span class="dv">6</span><span class="op">].</span>ival<span class="op">,</span> args<span class="op">[</span><span class="dv">7</span><span class="op">].</span>ival<span class="op">,</span></span>
+<span id="cb16-30"><a href="#cb16-30" aria-hidden="true" tabindex="-1"></a>                      args<span class="op">[</span><span class="dv">8</span><span class="op">].</span>ival<span class="op">);</span></span>
+<span id="cb16-31"><a href="#cb16-31" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb16-32"><a href="#cb16-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-33"><a href="#cb16-33" aria-hidden="true" tabindex="-1"></a><span class="at">static</span> <span class="dt">void</span> myDetectorRegister<span class="op">(</span><span class="dt">void</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb16-34"><a href="#cb16-34" aria-hidden="true" tabindex="-1"></a>    iocshRegister<span class="op">(&amp;</span>configDef<span class="op">,</span> configCallFunc<span class="op">);</span></span>
+<span id="cb16-35"><a href="#cb16-35" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb16-36"><a href="#cb16-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-37"><a href="#cb16-37" aria-hidden="true" tabindex="-1"></a>epicsExportRegistrar<span class="op">(</span>myDetectorRegister<span class="op">);</span></span>
+<span id="cb16-38"><a href="#cb16-38" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-39"><a href="#cb16-39" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<hr />
+<h2 id="key-rules-and-pitfalls">12. Key Rules and Pitfalls</h2>
+<ol type="1">
+<li><p><strong>Always call <code>pArray-&gt;release()</code></strong> after <code>doCallbacksGenericPointer()</code>. Failure to release causes pool exhaustion and acquisition stops.</p></li>
+<li><p><strong>Hold the driver lock</strong> when accessing parameters and NDArrayPool, but <strong>release it during blocking I/O</strong> (e.g., waiting for hardware readout). The lock/unlock pattern around blocking calls prevents the entire IOC from stalling.</p></li>
+<li><p><strong>Set <code>ADStatus</code> appropriately</strong>: Idle when not acquiring, Acquire during exposure, Readout during data transfer, Error on failure. Plugins and GUIs rely on this.</p></li>
+<li><p><strong>Set <code>ADAcquire = 0</code></strong> when acquisition completes (Single/Multiple modes) or on error. The motor record pattern of “done when idle” applies here too.</p></li>
+<li><p><strong>The <code>maxBuffers</code> and <code>maxMemory</code> constructor arguments</strong> limit the NDArrayPool size. Set to 0 for unlimited (but beware of memory exhaustion with fast cameras).</p></li>
+<li><p><strong>Use <code>getAttributes(pArray-&gt;pAttributeList)</code></strong> to load attributes from the XML file configured by the user. Call this before <code>doCallbacksGenericPointer()</code>.</p></li>
+<li><p><strong><code>doCallbacksGenericPointer(pArray, NDArrayData, 0)</code></strong> is the function that pushes the NDArray to all connected plugins. The third argument (0) is the address.</p></li>
+<li><p><strong>Image dimensions</strong> must be set correctly: <code>NDArraySizeX</code>, <code>NDArraySizeY</code>, <code>NDArraySizeZ</code> (for RGB), <code>NDDataType</code>, <code>NDColorMode</code>. Plugins use these to configure themselves.</p></li>
+<li><p><strong>Use <code>commonDriverMakefile</code></strong> instead of manually listing ADCore/asyn libraries. It handles all platform-specific library dependencies.</p></li>
+<li><p><strong>The <code>startEventId_</code> / <code>stopEventId_</code> pattern</strong> is standard for acquisition thread control. Signal <code>startEventId_</code> from <code>writeInt32(ADAcquire, 1)</code> and <code>stopEventId_</code> from <code>writeInt32(ADAcquire, 0)</code>.</p></li>
+</ol>
+<script>(function(){var es=new EventSource("http://localhost:35609/__live/events");es.addEventListener("reload",function(){location.reload();});})()</script>
+</body>
+</html>

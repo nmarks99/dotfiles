@@ -36,7 +36,7 @@ AllowShortIfStatementsOnASingleLine: Never
 - You have permission to read any file, but must ask for permission before writing anything
 - You are limited to read-only git commands.
 - Do not issue build commands for a project (e.g. `make`). Just instruct me to do this myself.
-
+- `apply_patch` is not an available command on my system
 
 ## 1. Think Before Coding
 
